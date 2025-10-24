@@ -1,58 +1,95 @@
 package com.aibot.dreambot.world;
 
+import com.aibot.dreambot.util.BotLogger;
+import org.dreambot.api.methods.container.impl.Inventory;
+import org.dreambot.api.wrappers.items.Item;
+
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
  * Tracks the local player's inventory contents.
- * TODO Connect to DreamBot's Inventory API and refresh snapshots on demand.
  */
 public class InventoryTracker {
 
-    // Cached snapshot of the current inventory state.
-    // TODO Update during {@link #refreshInventory()}.
-    private List<InventoryItemSnapshot> cachedItems;
+    private static final BotLogger LOG = BotLogger.get(InventoryTracker.class);
+
+    private final List<InventoryItemSnapshot> cachedItems = new ArrayList<>();
+    private int lastKnownCount = -1;
 
     /**
      * Fetch the latest inventory state from DreamBot.
-     * TODO Iterate over inventory slots and populate {@link InventoryItemSnapshot} entries.
      */
     public void refreshInventory() {
-        // TODO Implement DreamBot inventory polling and cache updates.
+        List<Item> all = Inventory.all();
+        if (all == null) {
+            LOG.debug("Inventory refresh skipped: DreamBot inventory not yet available.");
+            return;
+        }
+
+        cachedItems.clear();
+        for (Item item : all) {
+            if (item == null) {
+                continue;
+            }
+            cachedItems.add(new InventoryItemSnapshot(
+                    item.getSlot(),
+                    sanitize(item.getName()),
+                    item.getID(),
+                    Math.max(1, item.getAmount()),
+                    item.isStackable(),
+                    item.isNoted()));
+        }
+
+        int currentCount = cachedItems.size();
+        if (currentCount != lastKnownCount) {
+            LOG.info("Inventory updated: " + currentCount + " slots occupied.");
+            lastKnownCount = currentCount;
+        } else {
+            LOG.trace("Inventory refresh: " + currentCount + " items detected (unchanged).");
+        }
     }
 
     /**
      * Retrieve the full list of inventory items.
-     * TODO Decide whether to expose a defensive copy or live view.
      */
     public List<InventoryItemSnapshot> getCachedItems() {
-        // TODO Return the cached items collection.
-        return cachedItems;
+        return Collections.unmodifiableList(cachedItems);
     }
 
     /**
      * Attempt to locate an item by its name in the cached inventory.
-     * TODO Implement lookup logic once caching is in place.
      */
     public Optional<InventoryItemSnapshot> findItemByName(String itemName) {
-        // TODO Search cachedItems for a matching name.
-        return Optional.empty();
+        if (itemName == null || itemName.isEmpty()) {
+            return Optional.empty();
+        }
+        String target = itemName.toLowerCase(Locale.ENGLISH);
+        return cachedItems.stream()
+                .filter(item -> item.getName() != null && item.getName().toLowerCase(Locale.ENGLISH).equals(target))
+                .findFirst();
     }
 
     /**
      * Check whether an item with the specified ID is present.
-     * TODO Implement lookup logic using DreamBot item IDs.
      */
     public boolean hasItemById(int itemId) {
-        // TODO Iterate through cachedItems and compare IDs.
-        return false;
+        return cachedItems.stream().anyMatch(item -> item.getId() == itemId);
     }
 
     /**
      * Reset inventory tracking data between sessions.
-     * TODO Clear caches and any derived metrics.
      */
     public void reset() {
-        // TODO Clear cachedItems and release resources.
+        cachedItems.clear();
+        lastKnownCount = -1;
+        LOG.debug("Inventory tracker reset.");
+    }
+
+    private String sanitize(String raw) {
+        return raw == null ? "" : raw.trim();
     }
 }

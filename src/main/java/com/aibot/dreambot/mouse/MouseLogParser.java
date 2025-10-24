@@ -1,48 +1,90 @@
+
 package com.aibot.dreambot.mouse;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Handles translation of the recorder log into structured `RawMouseEvent` entries.
- * TODO Implement file streaming, delimiter handling, and event population.
+ * Handles translation of the recorder log into structured {@code RawMouseEvent} entries.
  */
 public class MouseLogParser {
 
-    // Storage for parsed events awaiting consumption by downstream components.
-    // TODO Initialize and maintain this collection during parsing.
-    private List<RawMouseEvent> cachedEvents;
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ENGLISH);
 
-    /**
-     * Open the specified log file and iterate over its contents.
-     * TODO Stream the file safely and funnel each line into {@link #parseLine(String)}.
-     */
-    public void parseLog(Path logFilePath) {
-        // TODO Implement file reading loop and error handling.
+    private final List<RawMouseEvent> cachedEvents = new ArrayList<>();
+
+    public void parseLog(Path logFilePath) throws IOException {
+        resetState();
+        if (logFilePath == null) {
+            return;
+        }
+        try (java.util.stream.Stream<String> lines = Files.lines(logFilePath)) {
+            lines.forEach(this::parseLine);
+        } catch (IOException ex) {
+            resetState();
+            throw ex;
+        }
     }
 
-    /**
-     * Interpret a single log line, capture delimiters, and build `RawMouseEvent` objects.
-     * TODO Tokenize timestamps, coordinates, and markers before storing the event.
-     */
     public void parseLine(String rawLine) {
-        // TODO Convert rawLine into structured data and append to cachedEvents.
+        if (rawLine == null || rawLine.length() < 22) {
+            return;
+        }
+
+        String timestampPart = rawLine.substring(0, 19);
+        String payload = rawLine.substring(Math.min(rawLine.length(), 27)).trim();
+
+        Instant timestamp = parseTimestamp(timestampPart);
+        if (timestamp == null || payload.isEmpty()) {
+            return;
+        }
+
+        if ("===".equals(payload)) {
+            cachedEvents.add(new RawMouseEvent(timestamp, 0, 0, RawMouseEvent.EventType.DELIMITER, rawLine));
+            return;
+        }
+
+        String[] tokens = payload.split("\\s+");
+        if (tokens.length >= 2 && isInteger(tokens[0]) && isInteger(tokens[1])) {
+            int x = Integer.parseInt(tokens[0]);
+            int y = Integer.parseInt(tokens[1]);
+            cachedEvents.add(new RawMouseEvent(timestamp, x, y, RawMouseEvent.EventType.MOVE, rawLine));
+        }
     }
 
-    /**
-     * Provide the accumulated events once parsing is complete.
-     * TODO Decide whether to expose a defensive copy or a live view of cachedEvents.
-     */
     public List<RawMouseEvent> getParsedEvents() {
-        // TODO Return the parsed events in the desired order.
-        return cachedEvents;
+        return Collections.unmodifiableList(cachedEvents);
     }
 
-    /**
-     * Reset the parser to its initial state between runs.
-     * TODO Clear cached events and release any resources (e.g., open streams).
-     */
     public void resetState() {
-        // TODO Reset cachedEvents and any auxiliary tracking variables.
+        cachedEvents.clear();
+    }
+
+    private Instant parseTimestamp(String timestamp) {
+        try {
+            LocalDateTime localDateTime = LocalDateTime.parse(timestamp, FORMATTER);
+            return localDateTime.atZone(ZoneId.systemDefault()).toInstant();
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private boolean isInteger(String token) {
+        try {
+            Integer.parseInt(token);
+            return true;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 }

@@ -1,30 +1,53 @@
+
 package com.aibot.dreambot.mouse;
 
 import java.time.Instant;
+import java.util.Objects;
 
 /**
  * Container for a single raw mouse event decoded from the recorder log.
- * TODO Populate each field when parsing `mouse_log.log` lines.
  */
-public class RawMouseEvent {
+public final class RawMouseEvent {
 
-    // Timestamp captured in the log line.
-    // TODO Assign using the parsed timestamp tokens.
-    private Instant timestamp;
+    public enum EventType {
+        MOVE,
+        PRESS,
+        RELEASE,
+        DELIMITER,
+        UNKNOWN
+    }
 
-    // X coordinate reported by the logger.
-    // TODO Map this value to the intended DreamBot viewport space.
-    private int x;
+    private final Instant timestamp;
+    private final int x;
+    private final int y;
+    private final EventType eventType;
+    private final String rawPayload;
 
-    // Y coordinate reported by the logger.
-    // TODO Map this value to the intended DreamBot viewport space.
-    private int y;
+    public RawMouseEvent(Instant timestamp, int x, int y, EventType eventType, String rawPayload) {
+        this.timestamp = Objects.requireNonNull(timestamp, "timestamp");
+        this.x = x;
+        this.y = y;
+        this.eventType = Objects.requireNonNull(eventType, "eventType");
+        this.rawPayload = rawPayload;
+    }
 
-    // Marker describing the type of event (e.g., MOVE, PRESS, RELEASE, DELIMITER).
-    // TODO Finalize event taxonomy based on observed log symbols.
-    private String eventType;
+    public Instant getTimestamp() {
+        return timestamp;
+    }
 
-    // Raw line content to aid in debugging or replays.
-    // TODO Keep the original payload for traceability.
-    private String rawPayload;
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public EventType getEventType() {
+        return eventType;
+    }
+
+    public String getRawPayload() {
+        return rawPayload;
+    }
 }

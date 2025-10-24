@@ -1,20 +1,61 @@
 package com.aibot.dreambot.world;
 
+import java.util.Objects;
+
 /**
- * Simple value object encapsulating an (x, y, plane) position in the game world.
- * TODO Populate this object when reading the local player's coordinates.
+ * Immutable value object encapsulating an (x, y, plane) position in the game world.
  */
-public class PlayerLocation {
+public final class PlayerLocation {
 
-    // X coordinate in world space.
-    // TODO Assign based on DreamBot's local player X value.
-    private int x;
+    private final int x;
+    private final int y;
+    private final int plane;
 
-    // Y coordinate in world space.
-    // TODO Assign based on DreamBot's local player Y value.
-    private int y;
+    public PlayerLocation(int x, int y, int plane) {
+        this.x = x;
+        this.y = y;
+        this.plane = plane;
+    }
 
-    // Plane/height level representing the Z coordinate.
-    // TODO Assign using the local player's plane.
-    private int plane;
+    public static PlayerLocation of(int x, int y, int plane) {
+        return new PlayerLocation(x, y, plane);
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public int getY() {
+        return y;
+    }
+
+    public int getPlane() {
+        return plane;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof PlayerLocation)) {
+            return false;
+        }
+        PlayerLocation that = (PlayerLocation) o;
+        return x == that.x && y == that.y && plane == that.plane;
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(x, y, plane);
+    }
+
+    @Override
+    public String toString() {
+        return "PlayerLocation{" +
+                "x=" + x +
+                ", y=" + y +
+                ", plane=" + plane +
+                '}';
+    }
 }

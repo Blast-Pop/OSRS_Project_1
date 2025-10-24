@@ -1,58 +1,80 @@
 package com.aibot.dreambot.world;
 
+import org.dreambot.api.methods.container.impl.equipment.Equipment;
+import org.dreambot.api.methods.container.impl.equipment.EquipmentSlot;
+import org.dreambot.api.wrappers.items.Item;
+
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
  * Tracks the local player's equipped items across all equipment slots.
- * TODO Wire into DreamBot's Equipment API and update snapshots on demand.
  */
 public class EquipmentTracker {
 
-    // Cached snapshot of all equipment slots.
-    // TODO Update during {@link #refreshEquipment()}.
-    private List<EquipmentSlotSnapshot> cachedSlots;
+    private final List<EquipmentSlotSnapshot> cachedSlots = new ArrayList<>();
 
     /**
      * Refresh the equipment snapshot from DreamBot.
-     * TODO Iterate through equipment slots and populate {@link EquipmentSlotSnapshot} entries.
      */
     public void refreshEquipment() {
-        // TODO Implement DreamBot equipment polling and cache updates.
+        cachedSlots.clear();
+
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            Item item = Equipment.getItemInSlot(slot);
+            boolean empty = item == null || !item.isValid();
+            String itemName = empty ? "" : sanitize(item.getName());
+            int itemId = empty ? -1 : item.getID();
+            int quantity = empty ? 0 : Math.max(1, item.getAmount());
+
+            cachedSlots.add(new EquipmentSlotSnapshot(
+                    slot.name(),
+                    itemName,
+                    itemId,
+                    quantity,
+                    empty));
+        }
     }
 
     /**
      * Retrieve the cached equipment slots.
-     * TODO Consider returning an immutable copy to prevent external mutations.
      */
     public List<EquipmentSlotSnapshot> getCachedSlots() {
-        // TODO Return the cached slots collection.
-        return cachedSlots;
+        return Collections.unmodifiableList(cachedSlots);
     }
 
     /**
      * Attempt to locate a specific slot by name.
-     * TODO Implement lookup logic once slots are cached.
      */
     public Optional<EquipmentSlotSnapshot> findSlotByName(String slotName) {
-        // TODO Search cachedSlots for the requested slot.
-        return Optional.empty();
+        if (slotName == null || slotName.isEmpty()) {
+            return Optional.empty();
+        }
+        String normalized = slotName.toLowerCase(Locale.ENGLISH);
+        return cachedSlots.stream()
+                .filter(slot -> slot.getSlotName().toLowerCase(Locale.ENGLISH).equals(normalized))
+                .findFirst();
     }
 
     /**
      * Determine whether a specific item ID is currently equipped.
-     * TODO Implement lookup logic using DreamBot item IDs.
      */
     public boolean isItemEquipped(int itemId) {
-        // TODO Inspect cachedSlots and compare item IDs.
-        return false;
+        return cachedSlots.stream().anyMatch(slot -> slot.getItemId() == itemId && !slot.isEmpty());
     }
 
     /**
      * Reset the equipment tracker between runs.
-     * TODO Clear caches and derived state when the script stops.
      */
     public void reset() {
-        // TODO Clear cachedSlots and release resources.
+        cachedSlots.clear();
+    }
+
+    private String sanitize(String raw) {
+        return raw == null ? "" : raw.trim();
     }
 }
+

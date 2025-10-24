@@ -2,49 +2,82 @@ package com.aibot.dreambot.realtime;
 
 import com.aibot.dreambot.world.WorldStateCoordinator;
 
+import java.util.Objects;
+import java.util.concurrent.ThreadLocalRandom;
+
 /**
  * Keeps world perception data fresh by polling DreamBot at a configurable cadence.
- * TODO Implement scheduling/timing logic tied to the DreamBot script loop.
  */
 public class RealtimeWorldUpdater {
 
-    // Coordinator providing access to world observers and trackers.
-    // TODO Inject via constructor or setter before calling {@link #tick()}.
-    private WorldStateCoordinator worldStateCoordinator;
+    private static final long DEFAULT_REFRESH_INTERVAL_MS = 400L;
 
-    // Interval in milliseconds between refresh cycles.
-    // TODO Tune this value so updates feel human but remain responsive.
-    private long refreshIntervalMs;
+    private WorldStateCoordinator worldStateCoordinator;
+    private long minRefreshIntervalMs = DEFAULT_REFRESH_INTERVAL_MS;
+    private long maxRefreshIntervalMs = DEFAULT_REFRESH_INTERVAL_MS + 250L;
+    private long currentIntervalMs = DEFAULT_REFRESH_INTERVAL_MS;
+    private long lastRefreshTimestamp = 0L;
 
     /**
      * Configure the world state coordinator dependency.
-     * TODO Wire this up during script initialization.
      */
     public void setWorldStateCoordinator(WorldStateCoordinator coordinator) {
-        // TODO Store the coordinator for later refresh cycles.
+        this.worldStateCoordinator = Objects.requireNonNull(coordinator, "coordinator");
     }
 
     /**
-     * Adjust the refresh cadence for world perception updates.
-     * TODO Expose runtime tuning to mimic human attention patterns.
+     * Adjust the refresh cadence for world perception updates using a fixed interval.
      */
     public void setRefreshInterval(long intervalMs) {
-        // TODO Record the desired interval and integrate with scheduling logic.
+        if (intervalMs <= 0) {
+            throw new IllegalArgumentException("intervalMs must be positive");
+        }
+        setRefreshIntervalRange(intervalMs, intervalMs);
+    }
+
+    /**
+     * Adjust the refresh cadence by providing a human-like random interval range.
+     */
+    public void setRefreshIntervalRange(long minIntervalMs, long maxIntervalMs) {
+        if (minIntervalMs <= 0 || maxIntervalMs <= 0) {
+            throw new IllegalArgumentException("intervals must be positive");
+        }
+        if (minIntervalMs > maxIntervalMs) {
+            throw new IllegalArgumentException("minIntervalMs cannot exceed maxIntervalMs");
+        }
+        this.minRefreshIntervalMs = minIntervalMs;
+        this.maxRefreshIntervalMs = maxIntervalMs;
+        this.currentIntervalMs = randomInterval();
     }
 
     /**
      * Execute a single refresh cycle if the interval has elapsed.
-     * TODO Compare current time to last run and call coordinator.refreshAll().
      */
     public void tick() {
-        // TODO Implement cadence checks and trigger worldStateCoordinator.refreshAll().
+        if (worldStateCoordinator == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastRefreshTimestamp >= currentIntervalMs) {
+            worldStateCoordinator.refreshAll();
+            lastRefreshTimestamp = now;
+            currentIntervalMs = randomInterval();
+        }
     }
 
     /**
      * Reset update timing and clear any accumulated drift.
-     * TODO Use when the script pauses or the client focus changes.
      */
     public void reset() {
-        // TODO Reset internal timing state so the next tick runs immediately.
+        lastRefreshTimestamp = 0L;
+        currentIntervalMs = randomInterval();
+    }
+
+    private long randomInterval() {
+        if (minRefreshIntervalMs == maxRefreshIntervalMs) {
+            return minRefreshIntervalMs;
+        }
+        return ThreadLocalRandom.current()
+                .nextLong(minRefreshIntervalMs, maxRefreshIntervalMs + 1);
     }
 }

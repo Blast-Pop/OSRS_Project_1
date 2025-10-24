@@ -1,48 +1,70 @@
 package com.aibot.dreambot.mouse;
 
+import com.aibot.dreambot.mouse.model.MouseMovementModel;
+
 import java.awt.Dimension;
 import java.util.List;
 
 /**
- * Converts raw log events into higher-level DreamBot-ready trajectories.
- * TODO Implement smoothing, grouping, and timing strategies.
+ * Learns mouse movement statistics from recorded human traces.
  */
 public class MouseTrajectoryPlanner {
 
-    // Current viewport dimensions fetched from the DreamBot client.
-    // TODO Update this whenever the client window size changes.
-    private Dimension viewportSize;
+    private final MouseMovementModel movementModel = new MouseMovementModel();
+    private Dimension viewportSize = new Dimension(0, 0);
 
-    /**
-     * Configure the planner with the active DreamBot viewport dimensions.
-     * TODO Use DreamBot APIs to feed the latest client bounds.
-     */
     public void configureViewport(Dimension viewportSize) {
-        // TODO Store the provided viewport information for coordinate mapping.
+        if (viewportSize != null) {
+            this.viewportSize = new Dimension(viewportSize);
+        }
     }
 
-    /**
-     * Ingest parsed raw events and produce trajectory descriptors.
-     * TODO Segment the event stream and populate {@link MouseTrajectory} objects.
-     */
-    public void buildTrajectories(List<RawMouseEvent> rawEvents) {
-        // TODO Convert raw events into structured trajectories.
+    public void learnFromEvents(List<RawMouseEvent> rawEvents) {
+        if (rawEvents == null || rawEvents.isEmpty()) {
+            return;
+        }
+
+        movementModel.reset();
+
+        RawMouseEvent previous = null;
+        for (RawMouseEvent event : rawEvents) {
+            if (event.getEventType() == RawMouseEvent.EventType.DELIMITER) {
+                previous = null;
+                continue;
+            }
+            if (previous != null) {
+                long delta = java.time.Duration.between(previous.getTimestamp(), event.getTimestamp()).toMillis();
+                double distance = pointDistance(previous, event);
+                movementModel.recordSample(distance, delta);
+            }
+            previous = event;
+        }
+        movementModel.finalizeModel();
     }
 
-    /**
-     * Retrieve the most recently built trajectory sequence.
-     * TODO Decide whether to return a defensive copy or a live view for execution.
-     */
-    public List<MouseTrajectory> getPlannedTrajectories() {
-        // TODO Return the set of trajectories created by {@link #buildTrajectories(List)}.
-        return null;
+    public MouseMovementModel getMovementModel() {
+        return movementModel;
     }
 
-    /**
-     * Clear any cached trajectory state to prepare for a new plan.
-     * TODO Reset internal buffers so subsequent planning runs start fresh.
-     */
-    public void resetPlanner() {
-        // TODO Clear existing trajectories and viewport metadata if needed.
+    public void resetModel() {
+        movementModel.reset();
+    }
+
+    public Dimension getViewportSize() {
+        return new Dimension(viewportSize);
+    }
+
+    private double pointDistance(RawMouseEvent a, RawMouseEvent b) {
+        double dx = clampX(b.getX()) - clampX(a.getX());
+        double dy = clampY(b.getY()) - clampY(a.getY());
+        return Math.hypot(dx, dy);
+    }
+
+    private int clampX(int x) {
+        return Math.max(0, Math.min(x, Math.max(0, viewportSize.width - 1)));
+    }
+
+    private int clampY(int y) {
+        return Math.max(0, Math.min(y, Math.max(0, viewportSize.height - 1)));
     }
 }

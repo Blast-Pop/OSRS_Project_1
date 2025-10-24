@@ -1,0 +1,39 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.aibot.dreambot'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly files('libs/dreambot-client.jar')
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 8
+}
+
+tasks.jar {
+    manifest {
+        attributes(
+                'Main-Class': 'com.aibot.dreambot.DreamBotRealtimeScript'
+        )
+    }
+}

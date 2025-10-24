@@ -1,37 +1,52 @@
 package com.aibot.dreambot.world;
 
+import org.dreambot.api.methods.interactive.Players;
+import org.dreambot.api.wrappers.interactive.Player;
+import org.dreambot.api.methods.map.Tile;
+
 /**
  * Tracks the local player's world position (x, y, plane) over time.
- * TODO Hook into DreamBot's client APIs to refresh location data.
  */
 public class PlayerPositionTracker {
 
-    // Most recent coordinate snapshot for the local player.
-    // TODO Update this when {@link #refreshPosition()} runs.
     private PlayerLocation currentLocation;
+    private long lastUpdateMillis;
 
     /**
      * Poll DreamBot for the local player's position and update the snapshot.
-     * TODO Call the appropriate DreamBot API and store the results.
      */
     public void refreshPosition() {
-        // TODO Implement position polling and snapshot updates.
+        Player local = Players.getLocal();
+        if (local == null) {
+            return;
+        }
+
+        Tile tile = local.getTile();
+        if (tile == null) {
+            return;
+        }
+
+        currentLocation = PlayerLocation.of(tile.getX(), tile.getY(), tile.getZ());
+        lastUpdateMillis = System.currentTimeMillis();
     }
 
     /**
      * Retrieve the last known position of the local player.
-     * TODO Decide whether to return a copy or a live reference.
      */
     public PlayerLocation getCurrentLocation() {
-        // TODO Return the stored location snapshot.
         return currentLocation;
+    }
+
+    public long getLastUpdateMillis() {
+        return lastUpdateMillis;
     }
 
     /**
      * Reset the tracker to its initial state.
-     * TODO Clear cached data when the script stops or resets.
      */
     public void reset() {
-        // TODO Clear currentLocation and any auxiliary data.
+        currentLocation = null;
+        lastUpdateMillis = 0L;
     }
 }
+

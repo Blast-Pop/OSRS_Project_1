@@ -1,24 +1,73 @@
 package com.aibot.dreambot.world;
 
+import java.util.Objects;
+
 /**
  * Represents a single equipment slot for the local player.
- * TODO Populate fields when querying DreamBot's Equipment API.
  */
-public class EquipmentSlotSnapshot {
+public final class EquipmentSlotSnapshot {
 
-    // Name of the equipment slot (e.g., HEAD, CHEST, WEAPON).
-    // TODO Align with DreamBot's enumeration of equipment slots.
-    private String slotName;
+    private final String slotName;
+    private final String itemName;
+    private final int itemId;
+    private final int quantity;
+    private final boolean empty;
 
-    // Display name of the item occupying the slot, if any.
-    // TODO Assign using the equipped item's metadata.
-    private String itemName;
+    public EquipmentSlotSnapshot(String slotName, String itemName, int itemId, int quantity, boolean empty) {
+        this.slotName = slotName;
+        this.itemName = itemName;
+        this.itemId = itemId;
+        this.quantity = quantity;
+        this.empty = empty;
+    }
 
-    // Internal DreamBot ID for the equipped item.
-    // TODO Capture from the item's `getID()` output.
-    private int itemId;
+    public String getSlotName() {
+        return slotName;
+    }
 
-    // Stack quantity for the equipped item when applicable (e.g., bolts).
-    // TODO Extract from the item data when available.
-    private int quantity;
+    public String getItemName() {
+        return itemName;
+    }
+
+    public int getItemId() {
+        return itemId;
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public boolean isEmpty() {
+        return empty;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof EquipmentSlotSnapshot)) {
+            return false;
+        }
+        EquipmentSlotSnapshot that = (EquipmentSlotSnapshot) o;
+        return itemId == that.itemId && quantity == that.quantity && empty == that.empty
+                && Objects.equals(slotName, that.slotName)
+                && Objects.equals(itemName, that.itemName);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(slotName, itemName, itemId, quantity, empty);
+    }
+
+    @Override
+    public String toString() {
+        return "EquipmentSlotSnapshot{" +
+                "slotName='" + slotName + '\'' +
+                ", itemName='" + itemName + '\'' +
+                ", itemId=" + itemId +
+                ", quantity=" + quantity +
+                ", empty=" + empty +
+                '}';
+    }
 }
